@@ -1,0 +1,48 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.18.2'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = 25
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// --- Build-time credentials -------------------------------------------------
+// adapt_client_secret never lives in the repository: read it from
+// -Padapt_client_secret=..., gradle.properties, or a gitignored local.properties
+// and bake it into /adapt-auth.properties for the Microsoft login flow.
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+}
+
+def adaptClientSecret = (project.findProperty('adapt_client_secret')
+        ?: localProperties.getProperty('adapt_client_secret')
+        ?: '').toString()
+
+processResources {
+    inputs.property 'adapt_client_secret', adaptClientSecret
+    filesMatching('adapt-auth.properties') {
+        expand clientSecret: adaptClientSecret
+    }
+}
